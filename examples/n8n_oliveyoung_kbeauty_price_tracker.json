@@ -1,0 +1,172 @@
+{
+  "name": "Olive Young Global K-Beauty Bestseller Price & Discount Tracker to Google Sheets (Apify)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Olive Young Global K-Beauty Price Tracker\n\nRuns weekly, pulls top 50 K-beauty bestsellers from `global.oliveyoung.com` via `monove/oliveyoung-global-scraper` on Apify (free $5/mo credit covers ~1,500 items at $3/1K), and appends USD prices, discounts, and 2026 Award flags to Google Sheets.\n\n### Setup (2 minutes)\n1. Get a free Apify API token at https://apify.com/monove/oliveyoung-global-scraper\n2. In the **Fetch Olive Young Bestsellers (Apify)** node, replace `YOUR_APIFY_TOKEN` with your token (or use an HTTP Query Auth credential).\n3. Connect your Google Sheets account and select your target spreadsheet + sheet name.\n4. To track a keyword instead of bestsellers (e.g. `sunscreen`, `pdrn`), change `mode` to `search` and add `\"searchQuery\": \"sunscreen\"` in the JSON body.",
+        "height": 340,
+        "width": 440,
+        "color": 4
+      },
+      "id": "note-setup",
+      "name": "Sticky Note — Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "trigger-weekly",
+      "name": "Weekly Monday 9AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/monove~oliveyoung-global-scraper/run-sync-get-dataset-items",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "token",
+              "value": "YOUR_APIFY_TOKEN"
+            },
+            {
+              "name": "memory",
+              "value": "1024"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"mode\": \"bestsellers\",\n  \"maxItems\": 50,\n  \"includeDetails\": false\n}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "http-apify",
+      "name": "Fetch Olive Young Bestsellers (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map((item) => {\n  const p = item.json;\n  return {\n    json: {\n      scrapedDate: (p.scrapedAt || new Date().toISOString()).slice(0, 10),\n      rank: p.rank ?? '',\n      productId: p.productId ?? '',\n      brand: p.brand ?? '',\n      title: p.title ?? '',\n      salePriceUsd: p.salePriceUsd ?? '',\n      originalPriceUsd: p.originalPriceUsd ?? '',\n      discountPct: p.discountPct ?? 0,\n      rating: p.rating ?? '',\n      isAwardWinner: Boolean(p.isAwardWinner),\n      isOyExclusive: Boolean(p.isOyExclusive),\n      url: p.url ?? ''\n    }\n  };\n});"
+      },
+      "id": "code-normalize",
+      "name": "Format Columns",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Sheet1",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": []
+        },
+        "options": {}
+      },
+      "id": "sheets-append",
+      "name": "Append to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        960,
+        500
+      ]
+    }
+  ],
+  "connections": {
+    "Weekly Monday 9AM": {
+      "main": [
+        [
+          {
+            "node": "Fetch Olive Young Bestsellers (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Olive Young Bestsellers (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Format Columns",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Columns": {
+      "main": [
+        [
+          {
+            "node": "Append to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": [
+    {
+      "name": "apify"
+    },
+    {
+      "name": "ecommerce"
+    },
+    {
+      "name": "k-beauty"
+    },
+    {
+      "name": "google-sheets"
+    }
+  ]
+}
